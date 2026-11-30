@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TryMusic AI - 外部音楽API連携版</title>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --panel: #141824;
+      --panel-light: #1c2233;
+      --accent: #7c5cff;
+      --accent-2: #00d4ff;
+      --text: #f3f5f9;
+      --muted: #9aa4bf;
+      --border: #262e45;
+      --danger: #ff5c7c;
+      --ok: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top right, #1b1738, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 20px 14px 60px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 560px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.25rem;
+    }
+
+    .logo-badge {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+      box-shadow: 0 4px 16px rgba(124, 92, 255, 0.45);
+    }
+
+    .settings-toggle {
+      background: var(--panel-light);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .settings-toggle:hover {
+      border-color: var(--accent);
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .api-box {
+      display: none;
+      border-color: rgba(124, 92, 255, 0.5);
+    }
+
+    .api-box.open {
+      display: block;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], input[type="password"], textarea, select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 0.92rem;
+      outline: none;
+      margin-bottom: 12px;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 88px;
+      line-height: 1.5;
+    }
+
+    .hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-top: -6px;
+      margin-bottom: 12px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--panel);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 10px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--panel-light);
+      color: var(--text);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: -4px;
+      margin-bottom: 14px;
+    }
+
+    .chip {
+      background: var(--panel-light);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.76rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .chip:hover, .chip.selected {
+      background: rgba(124, 92, 255, 0.22);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .toggle-row span {
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .generate-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      border: none;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(124, 92, 255, 0.4);
+    }
+
+    .generate-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .progress-box {
+      display: none;
+      margin-top: 14px;
+      text-align: center;
+    }
+
+    .bar-wrap {
+      width: 100%;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.35s ease;
+    }
+
+    .status-text {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .error-msg {
+      display: none;
+      margin-top: 12px;
+      background: rgba(255, 92, 124, 0.14);
+      border: 1px solid var(--danger);
+      color: #ffb3c1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .track-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .track-item {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .track-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .track-title {
+      font-weight: 700;
+      font-size: 0.96rem;
+      margin-bottom: 3px;
+    }
+
+    .track-meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    audio {
+      width: 100%;
+      height: 36px;
+      border-radius: 8px;
+      margin-top: 4px;
+    }
+
+    .track-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: var(--panel-light);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .lyrics-preview {
+      margin-top: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      color: #d7deef;
+      white-space: pre-wrap;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo">
+        <div class="logo-badge">🎵</div>
+        <span>TryMusic AI</span>
+      </div>
+      <button class="settings-toggle" onclick="toggleApiBox()">⚙️ API設定</button>
+    </header>
+
+    <!-- 外部API接続設定パネル -->
+    <div class="card api-box open" id="apiBox">
+      <label>接続モード</label>
+      <select id="apiPreset" onchange="applyPreset()">
+        <option value="suno_compat">Suno / MusicAPI 互換（非同期タスク＋ポーリング）</option>
+        <option value="direct_sync">同期レスポンス型（1回のPOSTですぐ音声URLが返るAPI）</option>
+        <option value="demo">デモモード（APIキーなしでUIと再生をテスト）</option>
+      </select>
+
+      <div id="apiCredentials">
+        <label>生成エンドポイント URL（POST）</label>
+        <input type="text" id="createEndpoint" value="https://api.musicapi.ai/api/v1/sonic/create" placeholder="https://.../create" />
+
+        <label>ステータス確認 URL（GET / 末尾にタスクIDが付きます）</label>
+        <input type="text" id="statusEndpoint" value="https://api.musicapi.ai/api/v1/sonic/task/" placeholder="https://.../task/" />
+
+        <label>API キー（Bearer Token）</label>
+        <input type="password" id="apiKey" placeholder="sk-xxxxxxxxxxxxxxxxxxxx" />
+        <p class="hint">※ APIキーはブラウザ内の localStorage にのみ保存されます（外部送信は指定したAPI先のみ）。</p>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabSimple" onclick="switchMode('simple')">かんたんプロンプト</button>
+      <button class="tab-btn" id="tabCustom" onclick="switchMode('custom')">歌詞・カスタム生成</button>
+    </div>
+
+    <div class="card">
+      <div id="customFields" style="display:none;">
+        <label>曲のタイトル</label>
+        <input type="text" id="songTitle" placeholder="例：夜明けのサイバーパンク" />
+
+        <label>歌詞（[Verse] や [Chorus] タグが使えます）</label>
+        <textarea id="lyricsInput" placeholder="[Verse]&#10;走り出した夜の街で&#10;光るネオンを追い越して&#10;[Chorus]&#10;誰にも止められないビートを鳴らせ"></textarea>
+      </div>
+
+      <label id="promptLabel">作りたい曲のイメージ・プロンプト</label>
+      <textarea id="promptInput" placeholder="例：upbeat japanese rock, energetic male vocals, fast guitar riff, anime opening style"></textarea>
+
+      <div class="chips">
+        <button class="chip" onclick="addTag(this, 'japanese rock, anime op, energetic')">🔥 アニソン風ロック</button>
+        <button class="chip" onclick="addTag(this, 'chill lofi hip hop, relaxing piano, rain')">🌙 チルLo-Fi</button>
+        <button class="chip" onclick="addTag(this, 'cyberpunk edm, heavy bass, futuristic synth')">⚡ サイバーEDM</button>
+        <button class="chip" onclick="addTag(this, 'j-pop, bright, catchy melody, female vocal')">✨ 明るいJ-POP</button>
+        <button class="chip" onclick="addTag(this, 'dark cinematic, tense strings, horror')">👻 ダーク・ホラー</button>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>AIモデル指定</label>
+          <select id="modelSelect">
+            <option value="sonic-v4.5">Suno互換 v4.5 / V5</option>
+            <option value="sonic-v3.5">Suno互換 v3.5</option>
+            <option value="udio">Udioスタイル</option>
+          </select>
+        </div>
+        <div>
+          <label>ボーカル言語・雰囲気</label>
+          <select id="vocalStyle">
+            <option value="japanese">日本語ボーカル</option>
+            <option value="english">英語ボーカル</option>
+            <option value="auto">自動（プロンプト準拠）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <span>インストゥルメンタル（BGMのみ / 歌なし）</span>
+        <input type="checkbox" id="instOnly" />
+      </div>
+
+      <button class="generate-btn" id="generateBtn" onclick="handleGenerate()">✨ AIで楽曲を生成する</button>
+
+      <div class="progress-box" id="progressBox">
+        <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
+        <div class="status-text" id="statusText">APIへリクエスト送信中...</div>
+      </div>
+
+      <div class="error-msg" id="errorMsg"></div>
+    </div>
+
+    <div class="section-title">
+      <span>生成された楽曲</span>
+      <span id="trackCount">0曲</span>
+    </div>
+
+    <div class="track-list" id="trackList"></div>
+  </div>
+
+  <script>
+    let currentMode = 'simple';
+    let tracks = [];
+
+    // 保存済みAPI設定の復元
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedKey = localStorage.getItem('trymusic_api_key');
+      const savedCreate = localStorage.getItem('trymusic_create_url');
+      const savedStatus = localStorage.getItem('trymusic_status_url');
+      if (savedKey) document.getElementById('apiKey').value = savedKey;
+      if (savedCreate) document.getElementById('createEndpoint').value = savedCreate;
+      if (savedStatus) document.getElementById('statusEndpoint').value = savedStatus;
+    });
+
+    function toggleApiBox() {
+      document.getElementById('apiBox').classList.toggle('open');
+    }
+
+    function applyPreset() {
+      const preset = document.getElementById('apiPreset').value;
+      const cred = document.getElementById('apiCredentials');
+      if (preset === 'demo') {
+        cred.style.display = 'none';
+      } else {
+        cred.style.display = 'block';
+        document.getElementById('statusEndpoint').style.display =
+          preset === 'direct_sync' ? 'none' : 'block';
+      }
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('tabSimple').classList.toggle('active', mode === 'simple');
+      document.getElementById('tabCustom').classList.toggle('active', mode === 'custom');
+      document.getElementById('customFields').style.display = mode === 'custom' ? 'block' : 'none';
+      document.getElementById('promptLabel').textContent =
+        mode === 'simple' ? '作りたい曲のイメージ・プロンプト' : '曲調・ジャンルタグ（Tags / Style）';
+    }
+
+    function addTag(el, tag) {
+      el.classList.toggle('selected');
+      const input = document.getElementById('promptInput');
+      if (el.classList.contains('selected')) {
+        input.value = input.value ? input.value + ', ' + tag : tag;
+      }
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('errorMsg');
+      box.textContent = msg;
+      box.style.display = 'block';
+    }
+
+    function hideError() {
+      document.getElementById('errorMsg').style.display = 'none';
+    }
+
+    function setProgress(pct, text) {
+      document.getElementById('progressBox').style.display = 'block';
+      document.getElementById('barFill').style.width = pct + '%';
+      document.getElementById('statusText').textContent = text;
+    }
+
+    async function handleGenerate() {
+      hideError();
+      const preset = document.getElementById('apiPreset').value;
+      const createUrl = document.getElementById('createEndpoint').value.trim();
+      const statusUrlBase = document.getElementById('statusEndpoint').value.trim();
+      const apiKey = document.getElementById('apiKey').value.trim();
+
+      const prompt = document.getElementById('promptInput').value.trim();
+      const title = document.getElementById('songTitle').value.trim();
+      const lyrics = document.getElementById('lyricsInput').value.trim();
+      const model = document.getElementById('modelSelect').value;
+      const vocalStyle = document.getElementById('vocalStyle').value;
+      const makeInstrumental = document.getElementById('instOnly').checked;
+
+      if (!prompt && !lyrics) {
+        showError('プロンプトまたは歌詞を入力してください。');
+        return;
+      }
+
+      if (preset !== 'demo' && (!createUrl || !apiKey)) {
+        showError('右上の「⚙️ API設定」からエンドポイントURLとAPIキーを入力してください（テストしたい場合は接続モードを「デモモード」にしてください）。');
+        document.getElementById('apiBox').classList.add('open');
+        return;
+      }
+
+      // 設定を保存
+      if (apiKey) localStorage.setItem('trymusic_api_key', apiKey);
+      if (createUrl) localStorage.setItem('trymusic_create_url', createUrl);
+      if (statusUrlBase) localStorage.setItem('trymusic_status_url', statusUrlBase);
+
+      const btn = document.getElementById('generateBtn');
+      btn.disabled = true;
+
+      try {
+        if (preset === 'demo') {
+          await runDemoGeneration(title || prompt || 'デモ楽曲', prompt, lyrics, makeInstrumental);
+        } else {
+          await runExternalApiGeneration({
+            preset,
+            createUrl,
+            statusUrlBase,
+            apiKey,
+            prompt,
+            title,
+            lyrics,
+            model,
+            vocalStyle,
+            makeInstrumental
+          });
+        }
+      } catch (err) {
+        showError('生成エラー:\n' + err.message + '\n\n※ブラウザから直接APIを叩いてCORSエラーが出る場合は、CORS対応プロキシ経由かローカルサーバー経由で実行してください。');
+      } finally {
+        btn.disabled = false;
+        setTimeout(() => {
+          document.getElementById('progressBox').style.display = 'none';
+          document.getElementById('barFill').style.width = '0%';
+        }, 800);
+      }
+    }
+
+    // デモモード（外部サンプル音声を返す）
+    async function runDemoGeneration(title, prompt, lyrics, makeInstrumental) {
+      setProgress(25, 'デモサーバーへリクエスト中...');
+      await new Promise(r => setTimeout(r, 700));
+      setProgress(70, 'AIボーカル＆トラックをレンダリング中...');
+      await new Promise(r => setTimeout(r, 900));
+      setProgress(100, '完了！');
+
+      addTrack({
+        title: title.slice(0, 24),
+        meta: `DEMO・${makeInstrumental ? 'BGMのみ' : 'ボーカルあり'}`,
+        audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+        lyrics: makeInstrumental ? '（インストゥルメンタル）' : (lyrics || `プロンプト: ${prompt}`)
+      });
+    }
+
+    // 外部AI音楽API呼び出し＋ポーリング
+    async function runExternalApiGeneration(cfg) {
+      setProgress(15, 'APIへ生成リクエストを送信中...');
+
+      const styleWithLang = cfg.vocalStyle === 'japanese'
+        ? `${cfg.prompt}, japanese`
+        : cfg.vocalStyle === 'english'
+          ? `${cfg.prompt}, english`
+          : cfg.prompt;
+
+      // 一般的なSuno / MusicAPI互換のペイロード
+      const payload = currentMode === 'custom'
+        ? {
+            custom_mode: true,
+            prompt: cfg.lyrics,
+            tags: styleWithLang,
+            title: cfg.title || 'Untitled AI Song',
+            make_instrumental: cfg.makeInstrumental,
+            mv: cfg.model
+          }
+        : {
+            custom_mode: false,
+            gpt_description_prompt: styleWithLang,
+            prompt: styleWithLang,
+            make_instrumental: cfg.makeInstrumental,
+            mv: cfg.model
+          };
+
+      const res = await fetch(cfg.createUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${cfg.apiKey}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText}`);
+      }
+
+      const data = await res.json();
+
+      // 1回のレスポンスですぐ音声URLが返ってくるAPIの場合
+      const immediateUrls = extractAudioUrls(data);
+      if (immediateUrls.length > 0 || cfg.preset === 'direct_sync') {
+        if (immediateUrls.length === 0) throw new Error('レスポンスから音声URLが見つかりませんでした: ' + JSON.stringify(data));
+        setProgress(100, '生成完了！');
+        immediateUrls.forEach((item, idx) => {
+          addTrack({
+            title: item.title || cfg.title || `AI生成曲 #${idx + 1}`,
+            meta: `${cfg.model}・${cfg.makeInstrumental ? 'BGM' : 'ボーカル'}`,
+            audioUrl: item.url,
+            lyrics: item.lyrics || cfg.lyrics || cfg.prompt
+          });
+        });
+        return;
+      }
+
+      // 非同期タスクIDを取得してポーリング（Suno / MusicAPI系）
+      const taskId = data.task_id || data.id || data.data?.task_id || data.data?.id || (Array.isArray(data.data) && data.data[0]?.id);
+      if (!taskId) {
+        throw new Error('タスクIDが取得できませんでした。APIのレスポンス形式を確認してください:\n' + JSON.stringify(data));
+      }
+
+      setProgress(35, `生成キュー登録完了 (ID: ${taskId}) 音声完成を待機中...`);
+
+      // 最大3分（4秒 × 45回）ポーリング
+      for (let attempt = 1; attempt <= 45; attempt++) {
+        await new Promise(r => setTimeout(r, 4000));
+        const pct = Math.min(92, 35 + attempt * 2);
+        setProgress(pct, `AI作曲・音声合成中... (${attempt * 4}秒経過)`);
+
+        const pollRes = await fetch(cfg.statusUrlBase + encodeURIComponent(taskId), {
+          headers: {
+            'Authorization': `Bearer ${cfg.apiKey}`
+          }
+        });
+
+        if (!pollRes.ok) continue;
+        const pollData = await pollRes.json();
+
+        const status = (pollData.status || pollData.data?.status || pollData.state || '').toLowerCase();
+        if (status === 'failed' || status === 'error') {
+          throw new Error('API側で生成が失敗しました: ' + (pollData.error || pollData.message || JSON.stringify(pollData)));
+        }
+
+        const results = extractAudioUrls(pollData);
+        if (results.length > 0) {
+          setProgress(100, '楽曲が完成しました！');
+          results.forEach((item, idx) => {
+            addTrack({
+              title: item.title || cfg.title || `${cfg.prompt.slice(0, 16)} (${idx + 1})`,
+              meta: `${cfg.model}・${cfg.makeInstrumental ? 'BGMのみ' : 'ボーカルあり'}`,
+              audioUrl: item.url,
+              lyrics: item.lyrics || cfg.lyrics || cfg.prompt
+            });
+          });
+          return;
+        }
+      }
+
+      throw new Error('タイムアウト：3分以内に音声URLが返ってきませんでした。');
+    }
+
+    // 様々なAPIレスポンス構造から audio_url を柔軟に抽出
+    function extractAudioUrls(obj) {
+      const found = [];
+      function walk(node) {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) {
+          node.forEach(walk);
+          return;
+        }
+        const url = node.audio_url || node.audioUrl || node.song_url || node.mp3_url || node.wav_url || (typeof node.url === 'string' && /\.(mp3|wav|m4a|ogg)(\?|$)/i.test(node.url) ? node.url : null);
+        if (url && typeof url === 'string' && url.startsWith('http')) {
+          found.push({
+            url,
+            title: node.title || node.name || '',
+            lyrics: node.lyric || node.lyrics || ''
+          });
+        }
+        Object.values(node).forEach(walk);
+      }
+      walk(obj);
+      // 重複URL除去
+      return found.filter((v, i, a) => a.findIndex(t => t.url === v.url) === i);
+    }
+
+    function addTrack(track) {
+      track.id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      tracks.unshift(track);
+      renderTracks();
+    }
+
+    function toggleLyrics(id) {
+      const el = document.getElementById('lyr_' + id);
+      if (el) el.style.display = el.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function renderTracks() {
+      const list = document.getElementById('trackList');
+      document.getElementById('trackCount').textContent = `${tracks.length}曲`;
+      list.innerHTML = '';
+
+      tracks.forEach((t, idx) => {
+        const div = document.createElement('div');
+        div.className = 'track-item';
+        div.innerHTML = `
+          <div class="track-top">
+            <div>
+              <div class="track-title">${escapeHtml(t.title)}</div>
+              <div class="track-meta">${escapeHtml(t.meta)}</div>
+            </div>
+            <div class="track-actions">
+              <button class="icon-btn" onclick="toggleLyrics('${t.id}')">歌詞</button>
+              <a class="icon-btn" href="${t.audioUrl}" download="${escapeHtml(t.title)}.mp3" target="_blank" rel="noopener">保存</a>
+            </div>
+          </div>
+          <audio controls ${idx === 0 ? 'autoplay' : ''} src="${t.audioUrl}"></audio>
+          <div class="lyrics-preview" id="lyr_${t.id}">${escapeHtml(t.lyrics)}</div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
